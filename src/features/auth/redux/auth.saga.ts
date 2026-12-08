@@ -42,8 +42,7 @@ function* handleRegister(
     password: string;
     firstName: string;
     lastName: string;
-    role: 'PATIENT' | 'DOCTOR';
-    specialtyId?: string;
+    role?: 'PATIENT';
   }>
 ) {
   try {
@@ -53,10 +52,7 @@ function* handleRegister(
       addToast({
         severity: 'success',
         summary: i18n.t('auth:welcomeTitle'),
-        detail:
-          action.payload.role === 'DOCTOR'
-            ? i18n.t('auth:registerDoctorPendingApproval')
-            : i18n.t('auth:registerCreated'),
+        detail: i18n.t('auth:registerCreated'),
       })
     );
     // registerSucceeded does not set isAuthenticated; user must log in explicitly.

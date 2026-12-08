@@ -4,7 +4,6 @@ import * as Yup from 'yup';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormikInputText } from '@/components/form-controls/FormikInputText';
-import { FormikDropdown } from '@/components/form-controls/FormikDropdown';
 import { Button } from '@/components/common/Button';
 import { InlineAlert } from '@/components/common/InlineAlert';
 import { useAppDispatch, useAppSelector } from '@/state/hooks';
@@ -16,32 +15,22 @@ import {
 } from '@/features/auth/redux/auth.selectors';
 import { useToast } from '@/hooks/useToast';
 import { ROUTE_PATHS } from '@/constants/routePaths';
-import { getPublicSpecialties } from '@/features/public/apis/public.api';
-import type { PublicSpecialty } from '@/features/public/types';
 
 const registerSchema = Yup.object({
   firstName: Yup.string().required(),
   lastName: Yup.string().required(),
   email: Yup.string().email().required(),
   password: Yup.string().min(6).required(),
-  role: Yup.string().oneOf(['PATIENT', 'DOCTOR']).required(),
-  specialtyId: Yup.string().when('role', {
-    is: 'DOCTOR',
-    then: (schema) => schema.required(),
-    otherwise: (schema) => schema.optional(),
-  }),
 });
 
 export const RegisterPage: React.FC = () => {
-  const { t, i18n } = useTranslation(['auth', 'common']);
+  const { t } = useTranslation(['auth', 'common']);
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const loading = useAppSelector(selectAuthLoading);
   const authError = useAppSelector(selectAuthError);
   const registerCompleted = useAppSelector(selectRegisterCompleted);
   const { showError } = useToast();
-  const [submittedRole, setSubmittedRole] = React.useState<'PATIENT' | 'DOCTOR'>('PATIENT');
-  const [specialties, setSpecialties] = React.useState<PublicSpecialty[]>([]);
 
   React.useEffect(() => {
     if (registerCompleted) {
@@ -57,22 +46,6 @@ export const RegisterPage: React.FC = () => {
     if (authError) showError(authError);
   }, [authError, showError]);
 
-  React.useEffect(() => {
-    getPublicSpecialties()
-      .then(setSpecialties)
-      .catch(() => setSpecialties([]));
-  }, []);
-
-  const roleOptions = [
-    { label: t('auth:registerRolePatient'), value: 'PATIENT' },
-    { label: t('auth:registerRoleDoctor'), value: 'DOCTOR' },
-  ];
-
-  const specialtyOptions = specialties.map((s) => ({
-    label: i18n.language === 'vi' ? s.nameVi : s.nameEn,
-    value: s.id,
-  }));
-
   return (
     <div data-testid="register-page">
       <h2 className="text-2xl font-bold mb-6 text-center text-gray-900 dark:text-white">
@@ -82,11 +55,7 @@ export const RegisterPage: React.FC = () => {
         <InlineAlert
           variant="success"
           title={t('common:success')}
-          message={
-            submittedRole === 'DOCTOR'
-              ? t('auth:registerDoctorPendingApproval')
-              : t('auth:registerSuccess')
-          }
+          message={t('auth:registerSuccess')}
           className="mb-4"
         />
       )}
@@ -107,26 +76,22 @@ export const RegisterPage: React.FC = () => {
           lastName: '',
           email: '',
           password: '',
-          role: 'PATIENT',
-          specialtyId: '',
         }}
         validationSchema={registerSchema}
         onSubmit={(values) => {
-          setSubmittedRole(values.role as 'PATIENT' | 'DOCTOR');
           dispatch(
             registerRequested({
               firstName: values.firstName,
               lastName: values.lastName,
               email: values.email,
               password: values.password,
-              role: values.role as 'PATIENT' | 'DOCTOR',
-              specialtyId: values.role === 'DOCTOR' ? values.specialtyId || undefined : undefined,
+              role: 'PATIENT',
             })
           );
           // Do NOT navigate here — wait for registerCompleted flag (see useEffect above).
         }}
       >
-        {({ values }) => (
+        {() => (
           <Form className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <FormikInputText
@@ -156,22 +121,6 @@ export const RegisterPage: React.FC = () => {
               placeholder={t('common:passwordPlaceholder')}
               data-testid="password-input"
             />
-            <FormikDropdown
-              name="role"
-              label={t('auth:registerAs')}
-              options={roleOptions}
-              placeholder={t('auth:registerAs')}
-              data-testid="register-role"
-            />
-            {values.role === 'DOCTOR' && (
-              <FormikDropdown
-                name="specialtyId"
-                label={t('doctor:specialty')}
-                options={specialtyOptions}
-                placeholder={t('doctor:selectSpecialty')}
-                data-testid="register-specialty"
-              />
-            )}
             <div className="pt-2">
               <Button
                 type="submit"

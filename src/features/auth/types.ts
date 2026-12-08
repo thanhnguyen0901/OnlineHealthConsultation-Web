@@ -10,8 +10,7 @@ export interface RegisterData {
   password: string;
   firstName: string;
   lastName: string;
-  role?: 'PATIENT' | 'DOCTOR';
-  specialtyId?: string;
+  role?: 'PATIENT';
 }
 
 export interface AuthResponse {

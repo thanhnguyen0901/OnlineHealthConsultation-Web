@@ -34,8 +34,7 @@ const authSlice = createSlice({
         password: string;
         firstName: string;
         lastName: string;
-        role: 'PATIENT' | 'DOCTOR';
-        specialtyId?: string;
+        role?: 'PATIENT';
       }>
     ) => {
       state.loading = true;

@@ -70,10 +70,12 @@ export const register = async (data: {
   password: string;
   firstName: string;
   lastName: string;
-  role: 'PATIENT' | 'DOCTOR';
-  specialtyId?: string;
+  role?: 'PATIENT';
 }): Promise<AuthResult> => {
-  const response = await apiClient.post<AuthResponse>('/auth/register', data);
+  const response = await apiClient.post<AuthResponse>('/auth/register', {
+    ...data,
+    role: 'PATIENT',
+  });
   const result = unwrapAuthResponse(response.data);
   return {
     user: normalizeUser(requireBackendUser(result.user)),
