@@ -56,7 +56,10 @@ apiClient.interceptors.response.use(
       }
     }
 
-    const apiError = error.response?.data as { message: string; code?: string };
+    const body = error.response?.data as
+      | { message?: string; code?: string; error?: { message?: string; code?: string } }
+      | undefined;
+    const apiError = body?.error ?? body;
     throw new HttpError(
       apiError?.message || error.message || 'An error occurred',
       error.response?.status || 500,

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { InputTextarea } from 'primereact/inputtextarea';
 import { Tag } from 'primereact/tag';
+import { HttpError } from '@/apis/core/httpError';
 import { Button } from '@/components/common/Button';
 import { InlineAlert } from '@/components/common/InlineAlert';
 import { selectAccessToken, selectUser } from '@/features/auth/redux/auth.selectors';
@@ -38,6 +39,10 @@ type ConsultationResult = {
     endedAt?: string;
     summary?: string;
   } | null;
+  consultationWindow?: {
+    windowStart: string;
+    windowEnd: string;
+  };
   prescription?: {
     notes?: string;
     items?: PrescriptionItem[];
@@ -97,10 +102,27 @@ export const ConsultationSessionPage: React.FC = () => {
   const [summary, setSummary] = React.useState('');
   const [items, setItems] = React.useState<PrescriptionItem[]>([{ ...emptyPrescriptionItem }]);
   const [error, setError] = React.useState<string | null>(null);
+  const [startError, setStartError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [sessionJoined, setSessionJoined] = React.useState(false);
+  const [now, setNow] = React.useState(Date.now);
+
+  const completed = isCompleted(result);
+  const ongoing = isOngoing(result);
+  const consultationWindow = result?.consultationWindow;
+  const outsideWindow = consultationWindow
+    ? now < Date.parse(consultationWindow.windowStart) ||
+      now > Date.parse(consultationWindow.windowEnd)
+    : false;
+
+  React.useEffect(() => {
+    if (!consultationWindow || completed || ongoing) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [consultationWindow, completed, ongoing]);
 
   const formatDateTime = React.useCallback(
     (value?: string) => {
@@ -122,6 +144,7 @@ export const ConsultationSessionPage: React.FC = () => {
     if (!appointmentId) return;
     setLoading(true);
     setError(null);
+    setStartError(null);
     try {
       const data = (await doctorApi.getConsultationResult(appointmentId)) as ConsultationResult;
       setResult(data);
@@ -197,13 +220,22 @@ export const ConsultationSessionPage: React.FC = () => {
   };
 
   const handleStartConsultation = async () => {
+    setLoading(true);
+    setStartError(null);
     try {
       setError(null);
       await doctorApi.startConsultation(appointmentId);
       setSuccess(t('consultationStarted'));
-      loadConsultation();
+      await loadConsultation();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const outsideAllowedTime = err instanceof HttpError &&
+        (err.code === 'CONSULTATION_OUTSIDE_TIME_WINDOW' ||
+          err.message === 'Consultation session is outside allowed time window');
+      setStartError(outsideAllowedTime
+        ? t('consultationOutsideWindow')
+        : err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -243,8 +275,6 @@ export const ConsultationSessionPage: React.FC = () => {
     }
   };
 
-  const completed = isCompleted(result);
-  const ongoing = isOngoing(result);
   const prescriptionItems = result?.prescription?.items ?? [];
   const canEditClinicalContent = Boolean(result?.consultation);
   const socketHint =
@@ -290,6 +320,7 @@ export const ConsultationSessionPage: React.FC = () => {
             <InlineAlert variant="error" title={t('consultationLoadError')} message={error} />
           </div>
         )}
+        {startError && <InlineAlert variant="warning" title={t('consultationStartError')} message={startError} />}
         {success && <InlineAlert variant="success" title={t('success')} message={success} />}
         {socketHint && <InlineAlert variant="info" title={socketHint} />}
 
@@ -330,13 +361,18 @@ export const ConsultationSessionPage: React.FC = () => {
                   {t('consultationNotStarted')}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  {t('consultationStartHint')}
+                  {consultationWindow
+                    ? t('consultationWindowHint', {
+                      start: formatDateTime(consultationWindow.windowStart),
+                      end: formatDateTime(consultationWindow.windowEnd),
+                    })
+                    : t('consultationStartHint')}
                 </p>
               </div>
               <Button
                 data-testid="start-consultation"
                 icon="pi pi-play"
-                disabled={loading}
+                disabled={loading || !result || outsideWindow}
                 loading={loading}
                 onClick={handleStartConsultation}
               >
