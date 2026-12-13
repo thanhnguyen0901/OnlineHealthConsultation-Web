@@ -222,8 +222,16 @@ export const getSpecialties = async (): Promise<Specialty[]> => {
 };
 
 export const getDoctorsBySpecialty = async (specialtyId: string): Promise<Doctor[]> => {
-  const result = await getPublicDoctors({ specialtyId, limit: 100 });
-  return result.data.map((doctor) => ({
+  const limit = 50;
+  const firstPage = await getPublicDoctors({ specialtyId, page: 1, limit });
+  const doctors = [...firstPage.data];
+
+  for (let page = 2; page <= firstPage.meta.totalPages; page += 1) {
+    const result = await getPublicDoctors({ specialtyId, page, limit });
+    doctors.push(...result.data);
+  }
+
+  return doctors.map((doctor) => ({
     id: doctor.id,
     email: '',
     firstName: doctor.firstName ?? '',
